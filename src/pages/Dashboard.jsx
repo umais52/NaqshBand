@@ -8,13 +8,15 @@ import InsightsPanel from '../components/sidebar/InsightsPanel';
 import { DISTRICTS, TRANSITIONS } from '../data/mockData';
 
 // ── Map file resolution ───────────────────────────────────────────────────────
+const VITE_TILE_BASE_URL = import.meta.env.VITE_TILE_BASE_URL || 'https://storage.googleapis.com/aks-e-shajr';
+
 function resolveUrl(activeLayer, selectedYear, selectedTransition) {
   if (activeLayer === 'change') {
     const t = TRANSITIONS.find(t => t.id === selectedTransition);
-    return t ? `/tiles/change/${t.id}/{z}/{x}/{y}.png` : null;
+    return t ? `${VITE_TILE_BASE_URL}/tiles/change/${t.id}/{z}/{x}/{y}.png` : null;
   }
-  if (activeLayer === 'ndvi') return `/tiles/ndvi/${selectedYear}/{z}/{x}/{y}.png`;
-  return `/tiles/baseline/${selectedYear}/{z}/{x}/{y}.png`;
+  if (activeLayer === 'ndvi') return `${VITE_TILE_BASE_URL}/tiles/ndvi/${selectedYear}/{z}/{x}/{y}.png`;
+  return `${VITE_TILE_BASE_URL}/tiles/baseline/${selectedYear}/{z}/{x}/{y}.png`;
 }
 
 // ── Dashboard Page ────────────────────────────────────────────────────────────
