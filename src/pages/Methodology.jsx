@@ -215,6 +215,11 @@ const Methodology = () => (
     <footer className="border-t border-gray-800 px-8 py-6 text-center text-xs text-gray-600">
       Aks-e-Shajr · Urban Green Cover Monitoring System · Karachi, Pakistan ·{' '}
       <span className="text-gray-500">U-Net ResNet-34 | Sentinel-2 L2A | PyTorch</span>
+      <div className="flex justify-center items-center gap-8 mt-4 text-gray-400 font-medium tracking-wide">
+        <span>Abdullah A.K.</span>
+        <span>Umais Wahab</span>
+        <span>Saniya Ahmed</span>
+      </div>
     </footer>
   </div>
 );
