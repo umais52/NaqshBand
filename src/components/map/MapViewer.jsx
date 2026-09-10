@@ -56,7 +56,7 @@ const MapViewer = ({ tileUrl, districtBounds }) => {
         zoomControl={false}
       >
         <TileLayer
-          url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+          url={`https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${import.meta.env.VITE_CARTO_API_KEY}`}
           attribution='&copy; OpenStreetMap contributors &copy; CARTO'
           zIndex={1}
         />
