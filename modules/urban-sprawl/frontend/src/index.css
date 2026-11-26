@@ -68,31 +68,40 @@ body,
 }
 
 /* ── Mapbox GL overrides — crisp, professional controls ─────────────────── */
+.mapboxgl-ctrl-logo {
+  display: none !important;
+}
+
+.mapboxgl-ctrl-bottom-right {
+  bottom: 6px !important;
+  right: 10px !important;
+}
+
 .mapboxgl-ctrl-group {
-  background: #141417 !important;
-  border: 1px solid #26262B !important;
+  background: #141518 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
   border-radius: 6px !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4) !important;
+  box-shadow: none !important;
 }
 
 .mapboxgl-ctrl-group button {
-  border-color: #26262B !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
   width: 32px !important;
   height: 32px !important;
-  background-color: #141417 !important;
+  background-color: #141518 !important;
   transition: background-color 0.15s ease;
 }
 
 .mapboxgl-ctrl-group button:hover {
-  background-color: #1F1F23 !important;
+  background-color: #1B1D21 !important;
 }
 
 .mapboxgl-ctrl-group button+button {
-  border-top-color: #26262B !important;
+  border-top-color: rgba(255, 255, 255, 0.08) !important;
 }
 
 .mapboxgl-ctrl-group button span {
-  filter: invert(1) brightness(1.2);
+  filter: invert(1) brightness(1.5);
 }
 
 .mapboxgl-ctrl-scale {
@@ -111,8 +120,9 @@ body,
   font-size: 10px !important;
 }
 
+.mapboxgl-ctrl-attrib,
 .mapboxgl-ctrl-attrib a {
-  color: #71717A !important;
+  color: rgba(255, 255, 255, 0.35) !important;
 }
 
 /* ── Ensure react-map-gl v8 children wrapper does not swallow canvas mouse/touch events ── */

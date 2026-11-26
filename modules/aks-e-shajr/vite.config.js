@@ -13,6 +13,13 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
+      // Same-origin stand-in for the GCS tile bucket. Mapbox fetches rasters
+      // with CORS, and this bucket does not send Access-Control-Allow-Origin.
+      '/tiles': {
+        target: 'https://storage.googleapis.com/aks-e-shajr',
+        changeOrigin: true,
+        secure: true,
+      },
     },
   },
 })

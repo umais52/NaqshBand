@@ -16,26 +16,26 @@ const SectionHeader = ({ step, title, subtitle }) => (
 const Divider = () => <hr className="border-gray-800 my-16" />;
 
 const Methodology = () => (
-  <div className="min-h-screen bg-gray-950 text-white">
+  <div className="min-h-screen bg-[#0C0D0F] text-[#F3F4F6]">
     {/* Nav */}
-    <nav className="sticky top-0 z-50 bg-gray-950/90 backdrop-blur border-b border-gray-800 px-8 py-4 flex items-center justify-between">
+    <nav className="sticky top-0 z-50 border-b border-white/10 bg-[#0C0D0F]/90 px-8 py-4 backdrop-blur flex items-center justify-between">
       <div className="flex items-center gap-3">
         <Link to="/"
           className="flex items-center gap-2 text-gray-400 hover:text-emerald-400 transition-colors text-sm font-medium">
           <ArrowLeft size={16} /> Spatial Dashboard
         </Link>
         <span className="text-gray-700">|</span>
-        <span className="text-emerald-400 font-bold text-sm">Aks-e-Shajr</span>
+        <span className="text-sm font-semibold text-[#F3F4F6]">Aks-e-Shajr</span>
       </div>
       <span className="text-xs text-gray-600 uppercase tracking-widest">Methodology & Evaluation</span>
     </nav>
 
     {/* Hero */}
-    <header className="border-b border-gray-800 bg-gradient-to-br from-gray-900 via-gray-950 to-emerald-950/30 px-8 md:px-20 py-20">
+    <header className="border-b border-white/10 bg-[#141518] px-8 py-16 md:px-20">
       <p className="text-xs font-bold tracking-[0.2em] text-emerald-500 uppercase mb-3">Data Science Rigor</p>
       <h1 className="text-4xl md:text-5xl font-black text-white leading-tight mb-4 max-w-3xl">
         From Satellite Pixels to<br />
-        <span className="text-emerald-400">Ecological Intelligence</span>
+        <span className="text-[#F3F4F6]">Ecological Intelligence</span>
       </h1>
       <p className="text-gray-400 max-w-2xl text-lg leading-relaxed">
         A technical deep-dive into the geospatial machine learning pipeline powering Aks-e-Shajr's urban canopy

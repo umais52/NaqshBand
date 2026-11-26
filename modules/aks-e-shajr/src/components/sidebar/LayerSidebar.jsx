@@ -1,87 +1,308 @@
-// src/components/sidebar/LayerSidebar.jsx
-import React from 'react';
-import { Layers, Map, Activity, ChevronDown, CalendarRange } from 'lucide-react';
-import { YEARS, LAYERS, DISTRICTS, TRANSITIONS } from '../../data/mockData';
+import React, { useEffect, useRef, useState } from 'react';
+import { Activity, ChevronDown, Eye, EyeOff, GitCompare, Leaf, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from 'lucide-react';
+import { DISTRICTS, DISTRICT_STATS, TRANSITION_CONTEXT } from '../../data/mockData';
 
-const Section = ({ title, children }) => (
-  <div>
-    <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-gray-500 mb-2">{title}</p>
-    {children}
-  </div>
-);
+const LAYER_COPY = {
+  green_cover: 'Sentinel-2 derived 10 m urban vegetation canopy mask across Karachi metropolitan districts.',
+  ndvi: 'Continuous NDVI from Sentinel-2 near-infrared and red bands. Higher values mark denser vegetation.',
+  change: 'Pixel-wise canopy change between consecutive epochs: gain, loss, and no change.',
+};
 
-const LayerSidebar = ({ activeLayer, setActiveLayer, selectedYear, setSelectedYear, selectedTransition, setSelectedTransition, selectedDistrict, setSelectedDistrict }) => {
-  const yearLabels = { '2019':'2019','2021':'2021','2023':'2023','2024':'2024','2025':'2025','Future':'2027 Pred.' };
-  const layerIcons = { green_cover: <Map size={14}/>, ndvi: <Activity size={14}/>, change: <Layers size={14}/> };
+const DISTRICT_IDS = {
+  Central: 'central',
+  East: 'east',
+  West: 'west',
+  South: 'south',
+  Malir: 'malir',
+  Korangi: 'korangi',
+};
+
+const PREVIOUS_YEAR = {
+  2021: '2019',
+  2023: '2021',
+  2024: '2023',
+  2025: '2024',
+  Future: '2025',
+};
+
+function formatKm(value) {
+  return Number(value).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
+function formatCoord(lat, lng) {
+  if (lat == null || lng == null) return '—  —';
+  const ns = lat >= 0 ? 'N' : 'S';
+  const ew = lng >= 0 ? 'E' : 'W';
+  return `${Math.abs(lat).toFixed(4)}°${ns}  ${Math.abs(lng).toFixed(4)}°${ew}`;
+}
+
+const LayerSidebar = ({
+  collapsed,
+  onToggleCollapsed,
+  activeLayer,
+  setActiveLayer,
+  selectedYear,
+  selectedTransition,
+  selectedDistrict,
+  onSelectDistrict,
+  layerVisible,
+  setLayerVisible,
+  opacity,
+  setOpacity,
+  totals,
+  view,
+}) => {
+  const yearLabel = selectedYear === 'Future' ? '2027 PRED' : selectedYear;
+  const prevYear = PREVIOUS_YEAR[selectedYear];
+  const deltaPct = prevYear && totals?.previousGreen
+    ? ((totals.total_green - totals.previousGreen) / totals.previousGreen) * 100
+    : null;
+  const transition = TRANSITION_CONTEXT[selectedTransition];
+  const [districtOpen, setDistrictOpen] = useState(false);
+  const districtRef = useRef(null);
+  const districtLabel = DISTRICTS.find((district) => district.id === selectedDistrict)?.name || 'City-Wide View';
+
+  useEffect(() => {
+    if (!districtOpen) return undefined;
+    const close = (event) => {
+      if (!districtRef.current?.contains(event.target)) setDistrictOpen(false);
+    };
+    window.addEventListener('pointerdown', close);
+    return () => window.removeEventListener('pointerdown', close);
+  }, [districtOpen]);
 
   return (
-    <aside className="w-72 flex-shrink-0 bg-gray-900 border-r border-gray-800 flex flex-col h-full z-10">
-      <div className="px-5 py-4 border-b border-gray-800 bg-gray-950">
-        <h1 className="text-lg font-bold text-emerald-400 tracking-wider">Aks-e-Shajr</h1>
-        <p className="text-[10px] text-gray-500 uppercase tracking-[0.12em] mt-0.5">Urban Green Cover · Karachi</p>
-      </div>
-      <div className="flex-1 overflow-y-auto px-4 py-5 flex flex-col gap-6">
-        <Section title="Layer Type">
-          <div className="flex flex-col gap-1">
-            {LAYERS.map(l => (
-              <button key={l.id} onClick={() => setActiveLayer(l.id)}
-                className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all ${activeLayer === l.id ? 'bg-emerald-600/20 text-emerald-300 border border-emerald-600/40' : 'text-gray-400 hover:text-gray-200 hover:bg-gray-800'}`}>
-                <span className={activeLayer === l.id ? 'text-emerald-400' : 'text-gray-600'}>{layerIcons[l.id]}</span>
-                {l.label}
-              </button>
-            ))}
-          </div>
-        </Section>
-        {activeLayer !== 'change' && (
-          <Section title="Temporal Epoch">
-            <div className="grid grid-cols-3 gap-1.5">
-              {YEARS.map(y => (
-                <button key={y} onClick={() => setSelectedYear(y)}
-                  className={`py-1.5 text-xs rounded-md border transition-all font-medium ${selectedYear === y ? 'bg-emerald-600 border-emerald-500 text-white' : 'border-gray-700 text-gray-400 hover:border-gray-600 hover:text-gray-200 bg-gray-800/40'}`}>
-                  {yearLabels[y]}
+    <>
+      {collapsed && (
+        <button
+          type="button"
+          onClick={onToggleCollapsed}
+          aria-label="Expand inspector"
+          className="absolute top-4 left-4 z-30 flex h-7 w-7 items-center justify-center rounded-md border border-white/[0.08] bg-[rgba(12,13,15,0.94)] text-[#A1A1AA] hover:bg-[#1B1D21] hover:text-[#F3F4F6]"
+        >
+          <PanelLeftOpen size={16} />
+        </button>
+      )}
+    <aside
+      className={`relative z-20 flex h-full shrink-0 flex-col overflow-hidden border-r border-white/[0.08] bg-[#0C0D0F] transition-[width] duration-200 ${collapsed ? 'w-0 border-r-0 opacity-0' : 'w-[280px] opacity-100'}`}
+    >
+      {!collapsed && (
+        <>
+          <header className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="text-[15px] font-semibold tracking-tight text-[#F3F4F6]">Aks-e-Shajr</h1>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-[#141518] px-2 py-0.5 font-mono text-[10px] text-[#A1A1AA]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#2E9E6B]" />
+                  Online
+                </span>
+              </div>
+              <p className="mt-0.5 text-[11px] text-[#717680]">Urban Green Cover · Karachi</p>
+            </div>
+            <button
+              type="button"
+              onClick={onToggleCollapsed}
+              aria-label="Collapse inspector"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-[#717680] hover:bg-[#1B1D21] hover:text-[#F3F4F6]"
+            >
+              <PanelLeftClose size={16} />
+            </button>
+          </header>
+
+          <div className="grid grid-cols-3 border-b border-white/[0.08]">
+            {[
+              { id: 'green_cover', label: 'Green Cover', icon: Leaf },
+              { id: 'ndvi', label: 'NDVI', icon: Activity },
+              { id: 'change', label: 'Change', icon: GitCompare },
+            ].map((layer) => {
+              const active = activeLayer === layer.id;
+              const Icon = layer.icon;
+              return (
+                <button
+                  key={layer.id}
+                  type="button"
+                  onClick={() => setActiveLayer(layer.id)}
+                  className={`relative flex items-center justify-center gap-1.5 py-2.5 text-[12px] ${active ? 'text-[#F3F4F6]' : 'text-[#717680] hover:text-[#D1D5DB]'}`}
+                >
+                  <Icon size={14} />
+                  {layer.label}
+                  {active && <span className="absolute right-2 bottom-0 left-2 h-[2px] rounded-full bg-[#2E9E6B]" />}
                 </button>
-              ))}
-            </div>
-          </Section>
-        )}
-        {activeLayer === 'change' && (
-          <Section title="Transition Period">
-            <div className="flex flex-col gap-1.5">
-              {TRANSITIONS.map(t => (
-                <button key={t.id} onClick={() => setSelectedTransition(t.id)}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm border transition-all ${selectedTransition === t.id ? 'bg-blue-600/20 text-blue-300 border-blue-600/40' : 'border-gray-700 text-gray-400 hover:border-gray-600 hover:text-gray-200 bg-gray-800/40'}`}>
-                  <CalendarRange size={13} className="flex-shrink-0" />{t.label}
-                </button>
-              ))}
-            </div>
-          </Section>
-        )}
-        <Section title="District Focus">
-          <div className="relative">
-            <select value={selectedDistrict} onChange={e => setSelectedDistrict(e.target.value)}
-              className="w-full appearance-none bg-gray-800 border border-gray-700 text-gray-200 text-sm rounded-lg px-3 py-2 pr-8 focus:outline-none focus:border-emerald-600 cursor-pointer">
-              <option value="">— City-Wide View —</option>
-              {DISTRICTS.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </select>
-            <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
+              );
+            })}
           </div>
-        </Section>
-        <Section title="Legend">
-          {activeLayer !== 'change' ? (
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center gap-2 text-xs text-gray-300"><span className="w-3 h-3 rounded-sm bg-emerald-500 flex-shrink-0" />Vegetation / Green Cover</div>
-              <div className="flex items-center gap-2 text-xs text-gray-500"><span className="w-3 h-3 rounded-sm bg-gray-700 border border-gray-600 flex-shrink-0" />Barren / Non-Vegetated</div>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center gap-2 text-xs text-gray-300"><span className="w-3 h-3 rounded-sm bg-blue-500 flex-shrink-0" />Vegetation Gain</div>
-              <div className="flex items-center gap-2 text-xs text-gray-300"><span className="w-3 h-3 rounded-sm bg-red-500 flex-shrink-0" />Vegetation Loss</div>
-              <div className="flex items-center gap-2 text-xs text-gray-500"><span className="w-3 h-3 rounded-sm bg-gray-700 border border-gray-600 flex-shrink-0" />No Change</div>
-            </div>
-          )}
-        </Section>
-      </div>
+
+          <div className="aks-scroll flex-1 overflow-y-auto px-4 py-4">
+            <p className="text-[11px] leading-relaxed text-[#717680]">{LAYER_COPY[activeLayer]}</p>
+
+            {activeLayer !== 'change' ? (
+              <section className="mt-4 rounded-md border border-white/[0.08] bg-[#141518] p-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-[10px] uppercase tracking-[0.08em] text-[#6B7280]">Observed canopy</p>
+                  <span
+                    className={`rounded border px-2 py-0.5 font-mono text-[12px] font-semibold tabular-nums ${
+                      selectedYear === 'Future'
+                        ? 'border-[rgba(245,158,11,0.35)] bg-[rgba(245,158,11,0.20)] text-[#FBBF24]'
+                        : 'border-[rgba(46,158,107,0.30)] bg-[rgba(46,158,107,0.16)] text-[#4ADE80]'
+                    }`}
+                  >
+                    {yearLabel}
+                  </span>
+                </div>
+                <div className="mt-2 flex items-end gap-2">
+                  <p className="font-mono text-[26px] font-semibold leading-none tabular-nums text-[#F3F4F6]">
+                    {formatKm(totals.total_green)}
+                    <span className="ml-1 text-[12px] font-medium text-[#717680]">km²</span>
+                  </p>
+                </div>
+                {deltaPct != null && (
+                  <p className={`mt-2 font-mono text-[11px] tabular-nums ${deltaPct < 0 ? 'text-[#D15B5B]' : 'text-[#2E9E6B]'}`}>
+                    {deltaPct < 0 ? '↓' : '↑'} {deltaPct > 0 ? '+' : ''}
+                    {deltaPct.toFixed(1)}% vs {prevYear === 'Future' ? '2027' : prevYear}
+                  </p>
+                )}
+                {selectedYear === 'Future' && (
+                  <p className="mt-2 text-[11px] leading-relaxed text-[#717680]">
+                    Linear forecast from 2019–2025 U-Net masks. Assumes no monsoon anomaly. Interval ±1.8 km².
+                  </p>
+                )}
+                <div className="my-3 h-px bg-white/6" />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <p className="text-[11px] text-[#717680]">City Coverage</p>
+                    <p className="mt-1 font-mono text-[13px] tabular-nums text-[#F3F4F6]">
+                      {totals.pct.toFixed(2)}%
+                    </p>
+                    <p className="font-mono text-[10px] tabular-nums text-[#717680]">of 3,780 km²</p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-[#717680]">Spatial Resolution</p>
+                    <p className="mt-1 font-mono text-[13px] tabular-nums text-[#F3F4F6]">10 m × 10 m</p>
+                  </div>
+                </div>
+              </section>
+            ) : (
+              <section className="mt-4 rounded-md border border-white/[0.08] bg-[#141518] p-3">
+                <p className="text-[10px] uppercase tracking-[0.08em] text-[#6B7280]">Transition analysis</p>
+                <p className="mt-2 text-[13px] font-medium text-[#F3F4F6]">{transition?.title}</p>
+                <div className="mt-2 flex items-center gap-2">
+                  <span className="font-mono text-[22px] font-semibold tabular-nums text-[#F3F4F6]">{transition?.delta}</span>
+                  <span className="text-[10px] uppercase tracking-[0.08em] text-[#717680]">{transition?.badge}</span>
+                </div>
+                <p className="mt-2 text-[11px] leading-relaxed text-[#717680]">{transition?.body}</p>
+              </section>
+            )}
+
+            <section className="mt-3 rounded-md border border-white/[0.08] bg-[#141518] p-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <SlidersHorizontal size={12} className="text-[#A1A1AA]" />
+                  <p className="text-[12px] font-medium text-[#E5E7EB]">Layer Controls</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLayerVisible((value) => !value)}
+                  aria-label={layerVisible ? 'Hide raster' : 'Show raster'}
+                  className="rounded p-1 text-[#A1A1AA] hover:bg-[#1B1D21] hover:text-[#F3F4F6]"
+                >
+                  {layerVisible ? <Eye size={14} /> : <EyeOff size={14} />}
+                </button>
+              </div>
+              <div className="mt-3 flex items-center justify-between">
+                <p className="text-[11px] text-[#9CA3AF]">Layer Opacity</p>
+                <span className="font-mono text-[11px] text-[#A1A1AA] tabular-nums">{Math.round(opacity * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={Math.round(opacity * 100)}
+                onChange={(event) => setOpacity(Number(event.target.value) / 100)}
+                className="aks-slider mt-2 w-full"
+                aria-label="Layer opacity"
+              />
+            </section>
+
+            <section className="mt-3 rounded-md border border-white/[0.08] bg-[#141518] p-3">
+              <p className="text-[10px] uppercase tracking-[0.08em] text-[#6B7280]">District focus</p>
+              <div className="relative mt-2" ref={districtRef}>
+                <button
+                  type="button"
+                  onClick={() => setDistrictOpen((open) => !open)}
+                  className="flex w-full items-center justify-between border border-white/[0.08] bg-[#0C0D0F] px-3 py-2 text-left text-[12px] text-[#F3F4F6] hover:border-white/[0.16]"
+                  aria-expanded={districtOpen}
+                >
+                  {districtLabel}
+                  <ChevronDown size={14} className="text-[#A1A1AA]" />
+                </button>
+                {districtOpen && (
+                  <div className="absolute right-0 bottom-full left-0 z-30 mb-1 border border-white/[0.08] bg-[#141518]">
+                    <button
+                      type="button"
+                      onClick={() => { onSelectDistrict(''); setDistrictOpen(false); }}
+                      className={`block w-full px-3 py-2 text-left text-[12px] hover:bg-[#1B1D21] ${selectedDistrict === '' ? 'text-[#F3F4F6]' : 'text-[#A1A1AA]'}`}
+                    >
+                      City-Wide View
+                    </button>
+                    {DISTRICTS.map((district) => (
+                      <button
+                        key={district.id}
+                        type="button"
+                        onClick={() => { onSelectDistrict(district.id); setDistrictOpen(false); }}
+                        className={`block w-full px-3 py-2 text-left text-[12px] hover:bg-[#1B1D21] ${selectedDistrict === district.id ? 'text-[#F3F4F6]' : 'text-[#A1A1AA]'}`}
+                      >
+                        {district.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {(activeLayer === 'green_cover' || activeLayer === 'ndvi') && (
+              <section className="mt-3 rounded-md border border-white/[0.08] bg-[#141518] p-3">
+                <p className="text-[10px] uppercase tracking-[0.08em] text-[#6B7280]">District breakdown</p>
+                <div className="mt-2 flex flex-col">
+                  {(DISTRICT_STATS[selectedYear] || []).map((row) => {
+                    const id = DISTRICT_IDS[row.district];
+                    const active = selectedDistrict === id;
+                    const width = Math.min((row.pct_green / 30) * 100, 100);
+                    return (
+                      <button
+                        key={row.district}
+                        type="button"
+                        onClick={() => onSelectDistrict(active ? '' : id)}
+                        className={`grid grid-cols-[64px_1fr_42px] items-center gap-2 border-l-2 py-1.5 pr-1 pl-2 text-left ${
+                          active ? 'border-[#2E9E6B] bg-[#1B1D21]' : 'border-transparent hover:bg-[#1B1D21]'
+                        }`}
+                      >
+                        <span className={`text-[12px] ${active ? 'text-white' : 'text-[#D1D5DB]'}`}>{row.district}</span>
+                        <span className="h-1 overflow-hidden rounded-full bg-[#1F2227]">
+                          <span
+                            className="block h-1 rounded-full bg-[#2E9E6B] transition-[width] duration-200 ease-out"
+                            style={{ width: `${width}%` }}
+                          />
+                        </span>
+                        <span className="text-right font-mono text-[11px] text-[#E5E7EB] tabular-nums">
+                          {row.pct_green.toFixed(1)}%
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+          </div>
+
+          <footer className="flex h-9 items-center justify-between border-t border-white/[0.08] bg-[#0C0D0F] px-4 font-mono text-[11px] text-[#9CA3AF] tabular-nums">
+            <span>{formatCoord(view?.lat, view?.lng)}</span>
+            <span>ZOOM {view?.zoom != null ? view.zoom.toFixed(1) : '—'}</span>
+          </footer>
+        </>
+      )}
     </aside>
+    </>
   );
 };
+
 export default LayerSidebar;

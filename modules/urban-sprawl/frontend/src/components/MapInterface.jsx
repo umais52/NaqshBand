@@ -696,7 +696,7 @@ export default function MapInterface() {
         >
           <div className="flex flex-col">
             <div className="flex items-center gap-2">
-              <h1 className="text-[14px] font-semibold tracking-tight text-[#F4F4F6]">
+              <h1 className="text-[15px] font-semibold tracking-tight text-[#F4F4F6]">
                 Sprawl Vision
               </h1>
               {/* Status pill badge */}
@@ -723,13 +723,13 @@ export default function MapInterface() {
                 <span>{backendStatus === "online" ? "Online" : "Offline"}</span>
               </div>
             </div>
-            <p className="text-[10px] font-medium text-[#71717A] tracking-wide mt-0.5">
+            <p className="text-[11px] text-[#717680] mt-0.5">
               Urban Sprawl Intelligence · Karachi
             </p>
           </div>
           <button
             onClick={() => setPanelOpen(false)}
-            className="rounded p-1 transition-colors hover:bg-[#1F1F23] text-[#71717A] hover:text-[#F4F4F6]"
+            className="flex h-7 w-7 items-center justify-center rounded transition-colors hover:bg-[#1F1F23] text-[#71717A] hover:text-[#F4F4F6]"
             aria-label="Close panel"
           >
             <PanelLeftClose size={16} />
@@ -739,16 +739,16 @@ export default function MapInterface() {
         {/* ── Workflow Tabs ──────────────────────────────────────────── */}
         <div className="flex" style={{ borderBottom: "1px solid #26262B" }}>
           {[
-            { id: WORKFLOWS.HISTORY, label: "History", icon: <Clock size={13} /> },
-            { id: WORKFLOWS.FORECAST, label: "Forecast", icon: <TrendingUp size={13} /> },
-            { id: WORKFLOWS.SIMULATE, label: "Simulate", icon: <Route size={13} /> },
+            { id: WORKFLOWS.HISTORY, label: "History", icon: <Clock size={14} /> },
+            { id: WORKFLOWS.FORECAST, label: "Forecast", icon: <TrendingUp size={14} /> },
+            { id: WORKFLOWS.SIMULATE, label: "Simulate", icon: <Route size={14} /> },
           ].map((tab) => {
             const isActive = activeWorkflow === tab.id;
             return (
               <button
                 key={tab.id}
                 onClick={() => setActiveWorkflow(tab.id)}
-                className="flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium transition-colors relative"
+                className="flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[12px] font-medium transition-colors relative"
                 style={{
                   color: isActive ? "#F4F4F6" : "#71717A",
                   background: isActive ? "#141417" : "transparent",
@@ -1169,16 +1169,16 @@ export default function MapInterface() {
 
         {/* ── Precision Coordinate Readout Footer ─────────────────────── */}
         <div
-          className="flex items-center justify-between px-4 py-2.5 font-mono text-[11px]"
+          className="flex h-9 items-center justify-between px-4 font-mono text-[11px]"
           style={{
             borderTop: "1px solid #26262B",
             background: "#0C0C0E",
           }}
         >
-          <span className="text-[#A1A1AA] tracking-tight">
-            {viewState.latitude.toFixed(4)}°N &nbsp; {viewState.longitude.toFixed(4)}°E
+          <span className="text-[#9CA3AF] tracking-tight">
+            {viewState.latitude.toFixed(4)}°N  {viewState.longitude.toFixed(4)}°E
           </span>
-          <span className="text-[#A1A1AA] font-semibold">
+          <span className="text-[#9CA3AF]">
             ZOOM {viewState.zoom.toFixed(1)}
           </span>
         </div>
@@ -1190,10 +1190,11 @@ export default function MapInterface() {
         style={{
           bottom: "76px",
           left: panelOpen ? "296px" : "16px",
-          background: "rgba(12, 12, 14, 0.94)",
-          backdropFilter: "blur(8px)",
-          border: "1px solid #26262B",
-          padding: "8px 12px",
+          background: "rgba(12, 13, 15, 0.88)",
+          backdropFilter: "blur(12px)",
+          border: "1px solid rgba(255, 255, 255, 0.08)",
+          borderRadius: "8px",
+          padding: "10px 12px",
           transition: "left 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
         }}
       >
@@ -1323,11 +1324,11 @@ export default function MapInterface() {
           style={{
             maxWidth: "680px",
             margin: "0 24px",
-            background: "rgba(12, 12, 14, 0.94)",
+            background: "rgba(12, 13, 15, 0.90)",
             backdropFilter: "blur(12px)",
-            borderRadius: "8px",
-            border: "1px solid #26262B",
-            padding: "8px 16px",
+            borderRadius: "10px",
+            border: "1px solid rgba(255, 255, 255, 0.08)",
+            padding: "8px 14px",
             boxShadow: "0 6px 24px rgba(0, 0, 0, 0.5)",
           }}
         >
