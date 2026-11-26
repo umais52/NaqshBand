@@ -159,3 +159,57 @@ a.mapboxgl-ctrl-logo {
   background: #2E9E6B;
   border: 0;
 }
+
+/* Timeline scrubber only. Track geometry matches Sprawl Vision; thumb stays emerald.
+   The sidebar opacity control keeps .aks-slider. */
+.aks-timeline-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  height: 14px;
+}
+
+.aks-timeline-slider:focus {
+  outline: none;
+}
+
+.aks-timeline-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  background: #26262B;
+  border-radius: 2px;
+}
+
+.aks-timeline-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  background: #34A87E;
+  border: 2px solid #0C0C0E;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+
+.aks-timeline-slider:hover::-webkit-slider-thumb {
+  background: #10B981;
+  transform: scale(1.15);
+}
+
+.aks-timeline-slider::-moz-range-track {
+  height: 4px;
+  background: #26262B;
+  border-radius: 2px;
+  border: none;
+}
+
+.aks-timeline-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  background: #34A87E;
+  border: 2px solid #0C0C0E;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}

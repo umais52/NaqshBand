@@ -98,75 +98,81 @@ function TemporalDock({
       : selectedYear;
 
   return (
-    <div className="absolute bottom-4 left-1/2 z-20 flex h-[44px] w-[min(680px,calc(100%-32px))] -translate-x-1/2 items-center gap-3 overflow-hidden rounded-xl border border-white/[0.08] bg-[#0C0D0F]/90 px-4 backdrop-blur-md">
-      <button
-        type="button"
-        onClick={onTogglePlay}
-        aria-label={playing ? 'Pause time lapse' : 'Play time lapse'}
-        className="flex h-7 w-7 shrink-0 items-center justify-center border border-white/10 text-[#F3F4F6] hover:bg-[#1B1D21]"
-      >
-        {playing ? <Pause size={12} /> : <Play size={12} />}
-      </button>
-      <span className="shrink-0 font-mono text-[13px] font-semibold whitespace-nowrap tabular-nums text-[#F3F4F6]">
-        {readout}
-      </span>
-      <input
-        type="range"
-        min="0"
-        max={steps.length - 1}
-        step="1"
-        value={index}
-        onChange={(event) => {
-          const next = steps[Number(event.target.value)];
-          if (changeMode) onSelectTransition(next.id);
-          else onSelectYear(next);
-        }}
-        className="aks-slider w-24 shrink-0"
-        aria-label={changeMode ? 'Transition period' : 'Temporal epoch'}
-      />
-      <div className="flex min-w-0 flex-1 items-center justify-end gap-1">
-        {changeMode
-          ? TRANSITIONS.map((transition) => {
-              const active = selectedTransition === transition.id;
-              return (
-                <button
-                  key={transition.id}
-                  type="button"
-                  onClick={() => onSelectTransition(transition.id)}
-                  className={`rounded border px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap tabular-nums ${
-                    active
-                      ? 'border-[rgba(46,158,107,0.35)] bg-[rgba(46,158,107,0.20)] text-[#4ADE80]'
-                      : 'border-transparent text-[#717680] hover:text-[#F3F4F6]'
-                  }`}
-                >
-                  {transition.label}
-                </button>
-              );
-            })
-          : EPOCH_TICKS.map((tick) => {
-              const active = selectedYear === tick.id;
-              return (
-                <React.Fragment key={tick.id}>
-                  {tick.forecast && <span className="mx-1 h-4 w-px bg-white/15" />}
+    <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 w-[min(680px,calc(100%-32px))] -translate-x-1/2">
+      <div className="pointer-events-auto flex h-[44px] w-full items-center gap-3 overflow-hidden rounded-lg border border-white/[0.08] bg-[#0C0D0F]/90 px-4 backdrop-blur-md">
+        <button
+          type="button"
+          onClick={onTogglePlay}
+          aria-label={playing ? 'Pause time lapse' : 'Play time lapse'}
+          title={playing ? 'Pause time lapse' : 'Play time lapse'}
+          className="flex shrink-0 items-center justify-center rounded p-1.5 transition-colors hover:bg-[#1F1F23]"
+          style={{ color: playing ? '#34A87E' : '#A1A1AA' }}
+        >
+          {playing ? <Pause size={15} /> : <Play size={15} />}
+        </button>
+        <span className="shrink-0 whitespace-nowrap text-center font-mono text-[14px] font-semibold tabular-nums text-[#F4F4F6]">
+          {readout}
+        </span>
+        <div className="flex min-w-[140px] flex-1 items-center">
+          <input
+            type="range"
+            min="0"
+            max={steps.length - 1}
+            step="1"
+            value={index}
+            onChange={(event) => {
+              const next = steps[Number(event.target.value)];
+              if (changeMode) onSelectTransition(next.id);
+              else onSelectYear(next);
+            }}
+            className="aks-timeline-slider w-full"
+            aria-label={changeMode ? 'Transition period' : 'Temporal epoch'}
+          />
+        </div>
+        <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
+          {changeMode
+            ? TRANSITIONS.map((transition) => {
+                const active = selectedTransition === transition.id;
+                return (
                   <button
+                    key={transition.id}
                     type="button"
-                    title={tick.forecast ? '2027 Pred.' : tick.label}
-                    onClick={() => onSelectYear(tick.id)}
-                    className={`rounded border px-1.5 py-0.5 font-mono text-[11px] tabular-nums ${
-                      active && tick.forecast
-                        ? 'border-[rgba(245,158,11,0.35)] bg-[rgba(245,158,11,0.20)] text-[#FBBF24]'
-                        : active
-                          ? 'border-[rgba(46,158,107,0.35)] bg-[rgba(46,158,107,0.20)] text-[#4ADE80]'
-                          : tick.forecast
-                            ? 'border-transparent text-[#FBBF24]'
-                            : 'border-transparent text-[#717680] hover:text-[#F3F4F6]'
+                    onClick={() => onSelectTransition(transition.id)}
+                    className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[11px] tabular-nums ${
+                      active
+                        ? 'border-[rgba(46,158,107,0.35)] bg-[rgba(46,158,107,0.20)] text-[#4ADE80]'
+                        : 'border-transparent text-[#717680] hover:text-[#F3F4F6]'
                     }`}
                   >
-                    {tick.label}
+                    {transition.label}
                   </button>
-                </React.Fragment>
-              );
-            })}
+                );
+              })
+            : EPOCH_TICKS.map((tick) => {
+                const active = selectedYear === tick.id;
+                return (
+                  <React.Fragment key={tick.id}>
+                    {tick.forecast && <span className="mx-1 h-4 w-px shrink-0 bg-white/15" />}
+                    <button
+                      type="button"
+                      title={tick.forecast ? '2027 Pred.' : tick.label}
+                      onClick={() => onSelectYear(tick.id)}
+                      className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[11px] tabular-nums ${
+                        active && tick.forecast
+                          ? 'border-[rgba(245,158,11,0.35)] bg-[rgba(245,158,11,0.20)] text-[#FBBF24]'
+                          : active
+                            ? 'border-[rgba(46,158,107,0.35)] bg-[rgba(46,158,107,0.20)] text-[#4ADE80]'
+                            : tick.forecast
+                              ? 'border-transparent text-[#FBBF24]'
+                              : 'border-transparent text-[#717680] hover:text-[#F3F4F6]'
+                      }`}
+                    >
+                      {tick.label}
+                    </button>
+                  </React.Fragment>
+                );
+              })}
+        </div>
       </div>
     </div>
   );
