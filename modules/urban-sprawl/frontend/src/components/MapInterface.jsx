@@ -16,11 +16,12 @@ import Map, {
   Layer,
   NavigationControl,
   Popup,
-  ScaleControl,
   Source,
 } from "react-map-gl/mapbox";
+import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import DrawControl from "./DrawControl";
+import { GIS_VIEWPORT, readGisCamera, writeGisCamera } from "../lib/gisCamera";
 
 import {
   AlertTriangle,
@@ -56,12 +57,24 @@ const ACTIVE_MAP_STYLE = IS_TOKEN_PLACEHOLDER
 // Karachi centre — analytical 2D view, 0° pitch
 // ---------------------------------------------------------------------------
 const KARACHI = {
-  longitude: 67.0011,
-  latitude: 24.8607,
-  zoom: 10.3,
-  pitch: 0,
-  bearing: 0,
+  longitude: GIS_VIEWPORT.center[0],
+  latitude: GIS_VIEWPORT.center[1],
+  zoom: GIS_VIEWPORT.zoom,
+  pitch: GIS_VIEWPORT.pitch,
+  bearing: GIS_VIEWPORT.bearing,
 };
+
+function initialViewState() {
+  const saved = readGisCamera();
+  if (!saved) return KARACHI;
+  return {
+    longitude: saved.center[0],
+    latitude: saved.center[1],
+    zoom: saved.zoom,
+    pitch: saved.pitch,
+    bearing: saved.bearing,
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Helper: Generate polygon buffer ring around road coordinates for delta
@@ -150,7 +163,7 @@ const WORKFLOWS = {
 // ---------------------------------------------------------------------------
 export default function MapInterface() {
   // Map viewport state
-  const [viewState, setViewState] = useState(KARACHI);
+  const [viewState, setViewState] = useState(initialViewState);
   const mapRef = useRef(null);
 
   // UI state
@@ -235,11 +248,25 @@ export default function MapInterface() {
 
   const handleMapLoad = useCallback((evt) => {
     const map = evt?.target || mapRef.current?.getMap?.();
+    if (!map) return;
+    if (!map.getContainer()?.querySelector(".mapboxgl-ctrl-attrib")) {
+      map.addControl(new mapboxgl.AttributionControl({ compact: false }), "bottom-right");
+    }
     const firstSymbol = map
       ?.getStyle()
       ?.layers?.find((layer) => layer.type === "symbol");
     if (firstSymbol) setLabelLayerId(firstSymbol.id);
   }, []);
+
+  const skipMountResize = useRef(true);
+  useEffect(() => {
+    if (skipMountResize.current) {
+      skipMountResize.current = false;
+      return undefined;
+    }
+    const frame = window.requestAnimationFrame(() => mapRef.current?.getMap?.()?.resize());
+    return () => window.cancelAnimationFrame(frame);
+  }, [panelOpen]);
 
   // ── Auto-play time-lapse playback loop ───────────────────────────────────
   useEffect(() => {
@@ -405,15 +432,23 @@ export default function MapInterface() {
   const forecastExpansionSwatch = forecastData?.expansion_color || "#A32029";
 
   return (
-    <div
-      className="relative h-screen w-screen overflow-hidden font-sans select-none"
-      style={{ background: "#0C0C0E" }}
-    >
+    <div className="relative flex h-screen w-screen overflow-hidden bg-[#0C0D0F] font-sans select-none">
+      <div className="relative order-2 h-full min-h-0 min-w-0 flex-1">
       {/* ─── MAP CANVAS ─────────────────────────────────────────────────── */}
       <Map
         ref={mapRef}
         {...viewState}
         onMove={(evt) => setViewState(evt.viewState)}
+        onMoveEnd={(evt) => {
+          const next = evt.viewState;
+          writeGisCamera({
+            center: [next.longitude, next.latitude],
+            zoom: next.zoom,
+            pitch: next.pitch ?? 0,
+            bearing: next.bearing ?? 0,
+          });
+        }}
+        attributionControl={false}
         onClick={handleMapClick}
         onLoad={handleMapLoad}
         interactiveLayerIds={[]}
@@ -423,7 +458,6 @@ export default function MapInterface() {
         antialias
       >
         <NavigationControl position="bottom-right" showCompass showZoom />
-        <ScaleControl position="bottom-left" maxWidth={180} unit="metric" />
 
         {/* ─── MapboxDraw: Only mounted & visible in Simulate workflow ─── */}
         {activeWorkflow === WORKFLOWS.SIMULATE && (
@@ -657,19 +691,193 @@ export default function MapInterface() {
           </div>
         </div>
       )}
+      {/* ─── MAP LEGEND (Bottom-Left, Above Scale) ───────────────────────── */}
+      <div
+        className="pointer-events-none absolute bottom-4 left-4 z-20 min-w-[200px] max-w-[240px] rounded-lg border border-white/[0.08] bg-[#0C0D0F]/90 px-3 py-2.5 backdrop-blur-md"
+      >
+        <p className="text-[10px] font-mono uppercase tracking-wider text-[#71717A] mb-2 flex items-center gap-1.5">
+          <Layers size={11} />
+          <span>Active Layers</span>
+        </p>
+
+        <div className="space-y-1.5">
+          {/* Historical raster swatch */}
+          {showHistoryLegend && (
+            <div className="flex items-center gap-2">
+              <span
+                className="w-3 h-3 shrink-0 rounded-[2px]"
+                style={{
+                  background: historySwatchColor,
+                  border: `1px solid ${historySwatchColor}`,
+                  opacity: historyOpacity,
+                }}
+              />
+              <span className="text-[11px] whitespace-nowrap text-[#A1A1AA]">
+                Observed Urban Extent ({historyData.year})
+              </span>
+            </div>
+          )}
+
+          {showForecastLegend && (
+            <>
+              <div className="flex items-center gap-2">
+                <span
+                  className="w-3 h-3 shrink-0 rounded-[2px]"
+                  style={{
+                    background: forecastBaselineSwatch,
+                    border: `1px solid ${forecastBaselineSwatch}`,
+                    opacity: 1,
+                  }}
+                />
+                <span className="text-[11px] text-[#A1A1AA]">
+                  Existing Urban Baseline (2025)
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span
+                  className="w-3 h-3 shrink-0 rounded-[2px]"
+                  style={{
+                    background: forecastExpansionSwatch,
+                    border: `1px solid ${forecastExpansionSwatch}`,
+                    opacity: forecastOpacity,
+                  }}
+                />
+                <span className="text-[11px] text-[#A1A1AA]">
+                  Predicted Expansion (2030)
+                </span>
+              </div>
+            </>
+          )}
+
+          {activeWorkflow === WORKFLOWS.SIMULATE && simulateBaseline?.image_url && (
+            <div className="flex items-center gap-2">
+              <span
+                className="w-3 h-3 shrink-0 rounded-[2px]"
+                style={{
+                  background: "#9A5B13",
+                  border: "1px solid #9A5B13",
+                  opacity: 1,
+                }}
+              />
+              <span className="text-[11px] text-[#A1A1AA]">
+                Existing Urban Baseline (2025)
+              </span>
+            </div>
+          )}
+          {activeWorkflow === WORKFLOWS.SIMULATE && simulationData?.image_url && (
+            <>
+              <div className="flex items-center gap-2">
+                <span
+                  className="w-3 h-3 shrink-0 rounded-[2px]"
+                  style={{
+                    background: "#38B2AC",
+                    border: "1px solid #38B2AC",
+                    opacity: 0.85,
+                  }}
+                />
+                <span className="text-[11px] text-[#A1A1AA]">
+                  Probability Uplift Corridor
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span
+                  className="w-3 h-3 shrink-0 rounded-[2px]"
+                  style={{
+                    background: "#5EEAD4",
+                    border: "1px solid #5EEAD4",
+                    opacity: 0.85,
+                  }}
+                />
+                <span className="text-[11px] text-[#A1A1AA]">
+                  High Uplift / Induced Growth
+                </span>
+              </div>
+            </>
+          )}
+
+          {!showHistoryLegend &&
+            !showForecastLegend &&
+            !(activeWorkflow === WORKFLOWS.SIMULATE && (simulateBaseline?.image_url || simulationData?.image_url)) && (
+              <span className="text-[11px] text-[#71717A]">
+                No layers visible
+              </span>
+            )}
+        </div>
+      </div>
+
+      {/* History playback stays off the Forecast tab so it cannot bring the history mask back. */}
+      {activeWorkflow === WORKFLOWS.HISTORY && (
+      <div
+        className="pointer-events-none absolute bottom-4 left-1/2 z-20 w-[min(680px,calc(100%-32px))] -translate-x-1/2"
+      >
+        <div className="pointer-events-auto flex h-[44px] w-full items-center gap-3 overflow-hidden rounded-xl border border-white/[0.08] bg-[#0C0D0F]/90 px-4 backdrop-blur-md">
+          {/* Play/Pause Button */}
+          <button
+            onClick={() => setIsPlaying(!isPlaying)}
+            className="flex items-center justify-center rounded p-1.5 transition-colors hover:bg-[#1F1F23]"
+            style={{ color: isPlaying ? "#F59E0B" : "#A1A1AA" }}
+            title={isPlaying ? "Pause time-lapse" : "Play 1995–2025 time-lapse"}
+            aria-label={isPlaying ? "Pause time-lapse" : "Play time-lapse"}
+          >
+            {isPlaying ? <Pause size={15} /> : <Play size={15} />}
+          </button>
+
+          {/* Current Year Badge */}
+          <span
+            className="font-mono text-[14px] font-semibold min-w-[44px] text-center"
+            style={{ color: "#F4F4F6" }}
+          >
+            {currentYear}
+          </span>
+
+          {/* Year Range Slider */}
+          <input
+            type="range"
+            min="1995"
+            max="2025"
+            step="5"
+            value={currentYear}
+            onChange={(e) => {
+              setCurrentYear(Number(e.target.value));
+              if (isPlaying) setIsPlaying(false);
+            }}
+            className="flex-1"
+            aria-label="Temporal scrubber"
+          />
+
+          {/* Quick-jump Year Ticks */}
+          <div className="hidden sm:flex items-center gap-1">
+            {TIMELINE_YEARS.map((yr) => {
+              const isSelected = currentYear === yr;
+              return (
+                <button
+                  key={yr}
+                  onClick={() => {
+                    setCurrentYear(yr);
+                    if (isPlaying) setIsPlaying(false);
+                  }}
+                  className="px-1.5 py-0.5 rounded text-[11px] font-mono transition-colors"
+                  style={{
+                    color: isSelected ? "#F59E0B" : "#71717A",
+                    fontWeight: isSelected ? 600 : 400,
+                    background: isSelected ? "rgba(217, 119, 6, 0.15)" : "transparent",
+                  }}
+                >
+                  {yr}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+      )}
+      </div>
 
       {/* ─── PANEL TOGGLE (collapsed state) ─────────────────────────────── */}
       {!panelOpen && (
         <button
           onClick={() => setPanelOpen(true)}
-          className="absolute left-4 top-4 z-50 flex items-center justify-center
-                     rounded-md p-2 transition-colors hover:bg-[#1F1F23]"
-          style={{
-            background: "rgba(12, 12, 14, 0.94)",
-            border: "1px solid #26262B",
-            color: "#A1A1AA",
-            backdropFilter: "blur(8px)",
-          }}
+          className="absolute top-4 left-4 z-30 flex h-7 w-7 items-center justify-center rounded-md border border-white/[0.08] bg-[rgba(12,13,15,0.94)] text-[#A1A1AA] hover:bg-[#1B1D21] hover:text-[#F3F4F6]"
           aria-label="Open analysis panel"
           title="Open analysis panel"
         >
@@ -679,57 +887,36 @@ export default function MapInterface() {
 
       {/* ─── ANALYSIS PANEL ────────────────────────────────────────────── */}
       <aside
-        className={`
-          absolute left-0 top-0 bottom-0 z-40 flex flex-col
-          overflow-hidden panel-transition
-          ${panelOpen ? "w-[280px] opacity-100" : "w-0 opacity-0 pointer-events-none"}
-        `}
-        style={{
-          background: "#0C0C0E",
-          borderRight: "1px solid #26262B",
-        }}
+        className={`order-1 relative z-20 flex h-full shrink-0 flex-col overflow-hidden bg-[#0C0D0F] ${
+          panelOpen
+            ? "w-[320px] min-w-[320px] max-w-[320px] border-r border-white/[0.08]"
+            : "w-0 min-w-0 max-w-0 border-r-0"
+        }`}
       >
+        {panelOpen && (
+        <>
         {/* ── Header ────────────────────────────────────────────────── */}
-        <div
-          className="flex items-center justify-between px-4 py-3"
-          style={{ borderBottom: "1px solid #26262B" }}
-        >
-          <div className="flex flex-col">
+        <div className="flex h-[60px] shrink-0 items-center justify-between border-b border-white/[0.08] px-3.5">
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="text-[15px] font-semibold tracking-tight text-[#F4F4F6]">
+              <h1 className="text-[15px] font-semibold tracking-tight whitespace-nowrap text-[#F3F4F6]">
                 Sprawl Vision
               </h1>
-              {/* Status pill badge */}
               <div
-                className="flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono"
-                style={{
-                  background: "#141417",
-                  border: "1px solid #26262B",
-                  color: "#A1A1AA",
-                }}
+                className="inline-flex h-[18px] w-[78px] shrink-0 items-center justify-center gap-1 rounded-full border border-white/[0.12] bg-[#141518] font-mono text-[10px] leading-none text-[#A1A1AA]"
                 title={backendStatus === "online" ? "FastAPI backend active" : "Backend disconnected"}
               >
-                <span
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{
-                    background:
-                      backendStatus === "online"
-                        ? "#10B981"
-                        : backendStatus === "offline"
-                          ? "#EF4444"
-                          : "#F59E0B",
-                  }}
-                />
-                <span>{backendStatus === "online" ? "Online" : "Offline"}</span>
+                <span className={backendStatus === "offline" ? "text-[#EF4444]" : "text-[#F59E0B]"}>•</span>
+                <span>{backendStatus === "offline" ? "Offline" : "Online"}</span>
               </div>
             </div>
-            <p className="text-[11px] text-[#717680] mt-0.5">
+            <p className="mt-0.5 truncate text-[11px] leading-none whitespace-nowrap text-[#717680]">
               Urban Sprawl Intelligence · Karachi
             </p>
           </div>
           <button
             onClick={() => setPanelOpen(false)}
-            className="flex h-7 w-7 items-center justify-center rounded transition-colors hover:bg-[#1F1F23] text-[#71717A] hover:text-[#F4F4F6]"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-[#717680] hover:bg-[#1B1D21] hover:text-[#F3F4F6]"
             aria-label="Close panel"
           >
             <PanelLeftClose size={16} />
@@ -737,28 +924,26 @@ export default function MapInterface() {
         </div>
 
         {/* ── Workflow Tabs ──────────────────────────────────────────── */}
-        <div className="flex" style={{ borderBottom: "1px solid #26262B" }}>
+        <div className="flex h-[40px] shrink-0 items-center justify-between border-b border-white/[0.08] px-3.5">
           {[
-            { id: WORKFLOWS.HISTORY, label: "History", icon: <Clock size={14} /> },
-            { id: WORKFLOWS.FORECAST, label: "Forecast", icon: <TrendingUp size={14} /> },
-            { id: WORKFLOWS.SIMULATE, label: "Simulate", icon: <Route size={14} /> },
+            { id: WORKFLOWS.HISTORY, label: "History", icon: <Clock size={13} className="shrink-0" /> },
+            { id: WORKFLOWS.FORECAST, label: "Forecast", icon: <TrendingUp size={13} className="shrink-0" /> },
+            { id: WORKFLOWS.SIMULATE, label: "Simulate", icon: <Route size={13} className="shrink-0" /> },
           ].map((tab) => {
             const isActive = activeWorkflow === tab.id;
             return (
               <button
                 key={tab.id}
                 onClick={() => setActiveWorkflow(tab.id)}
-                className="flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[12px] font-medium transition-colors relative"
-                style={{
-                  color: isActive ? "#F4F4F6" : "#71717A",
-                  background: isActive ? "#141417" : "transparent",
-                }}
+                className={`relative inline-flex h-full shrink-0 items-center gap-1.5 text-[12px] whitespace-nowrap ${
+                  isActive ? "text-[#F3F4F6]" : "text-[#717680] hover:text-[#D1D5DB]"
+                }`}
               >
                 {tab.icon}
                 {tab.label}
                 {isActive && (
                   <span
-                    className="absolute bottom-0 left-2 right-2 h-[2px] rounded-full"
+                    className="absolute right-0 bottom-0 left-0 h-[2px] rounded-full"
                     style={{ background: "#F59E0B" }}
                   />
                 )}
@@ -768,10 +953,10 @@ export default function MapInterface() {
         </div>
 
         {/* ── Workflow Content (scrollable) ──────────────────────────── */}
-        <div className="flex-1 overflow-y-auto">
+        <div className="gis-scroll flex-1 space-y-3 overflow-y-auto px-3.5 py-3">
           {/* === HISTORY WORKFLOW (Repurposed: No duplicate timeline controls) === */}
           {activeWorkflow === WORKFLOWS.HISTORY && (
-            <div className="px-4 py-3 space-y-4">
+            <div className="space-y-3">
               <div>
                 <p className="text-[11px] leading-relaxed text-[#A1A1AA]">
                   Landsat/Sentinel derived 30m binary urban extent across the Karachi metropolitan region.
@@ -888,7 +1073,7 @@ export default function MapInterface() {
 
           {/* === FORECAST WORKFLOW === */}
           {activeWorkflow === WORKFLOWS.FORECAST && (
-            <div className="px-4 py-3 space-y-3">
+            <div className="space-y-3">
               <p className="text-[11px] text-[#A1A1AA] leading-relaxed">
                 Generate 2030 sprawl prediction using the CDX Logit Fusion model (CNN-LSTM + XGBoost + Contextual Attention).
               </p>
@@ -1034,7 +1219,7 @@ export default function MapInterface() {
 
           {/* === SIMULATE WORKFLOW === */}
           {activeWorkflow === WORKFLOWS.SIMULATE && (
-            <div className="px-4 py-3 space-y-3">
+            <div className="space-y-3">
               <p className="text-[11px] text-[#A1A1AA] leading-relaxed">
                 Draw a hypothetical road corridor on the map, then compute the resulting urbanization probability uplift.
               </p>
@@ -1168,230 +1353,17 @@ export default function MapInterface() {
         </div>
 
         {/* ── Precision Coordinate Readout Footer ─────────────────────── */}
-        <div
-          className="flex h-9 items-center justify-between px-4 font-mono text-[11px]"
-          style={{
-            borderTop: "1px solid #26262B",
-            background: "#0C0C0E",
-          }}
-        >
-          <span className="text-[#9CA3AF] tracking-tight">
-            {viewState.latitude.toFixed(4)}°N  {viewState.longitude.toFixed(4)}°E
+        <div className="flex h-[36px] shrink-0 items-center justify-between border-t border-white/[0.08] bg-[#0C0D0F] px-3.5 font-mono text-[10.5px] leading-none text-[#9CA3AF] tabular-nums">
+          <span>
+            {Math.abs(viewState.latitude).toFixed(4)}°{viewState.latitude >= 0 ? "N" : "S"}  {Math.abs(viewState.longitude).toFixed(4)}°{viewState.longitude >= 0 ? "E" : "W"}
           </span>
-          <span className="text-[#9CA3AF]">
+          <span>
             ZOOM {viewState.zoom.toFixed(1)}
           </span>
         </div>
+        </>
+        )}
       </aside>
-
-      {/* ─── MAP LEGEND (Bottom-Left, Above Scale) ───────────────────────── */}
-      <div
-        className="absolute z-30 rounded-md shadow-lg"
-        style={{
-          bottom: "76px",
-          left: panelOpen ? "296px" : "16px",
-          background: "rgba(12, 13, 15, 0.88)",
-          backdropFilter: "blur(12px)",
-          border: "1px solid rgba(255, 255, 255, 0.08)",
-          borderRadius: "8px",
-          padding: "10px 12px",
-          transition: "left 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
-        }}
-      >
-        <p className="text-[10px] font-mono uppercase tracking-wider text-[#71717A] mb-2 flex items-center gap-1.5">
-          <Layers size={11} />
-          <span>Active Layers</span>
-        </p>
-
-        <div className="space-y-1.5">
-          {/* Historical raster swatch */}
-          {showHistoryLegend && (
-            <div className="flex items-center gap-2">
-              <span
-                className="w-3 h-3 shrink-0 rounded-[2px]"
-                style={{
-                  background: historySwatchColor,
-                  border: `1px solid ${historySwatchColor}`,
-                  opacity: historyOpacity,
-                }}
-              />
-              <span className="text-[11px] text-[#A1A1AA]">
-                Observed Urban Extent ({historyData.year})
-              </span>
-            </div>
-          )}
-
-          {showForecastLegend && (
-            <>
-              <div className="flex items-center gap-2">
-                <span
-                  className="w-3 h-3 shrink-0 rounded-[2px]"
-                  style={{
-                    background: forecastBaselineSwatch,
-                    border: `1px solid ${forecastBaselineSwatch}`,
-                    opacity: 1,
-                  }}
-                />
-                <span className="text-[11px] text-[#A1A1AA]">
-                  Existing Urban Baseline (2025)
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span
-                  className="w-3 h-3 shrink-0 rounded-[2px]"
-                  style={{
-                    background: forecastExpansionSwatch,
-                    border: `1px solid ${forecastExpansionSwatch}`,
-                    opacity: forecastOpacity,
-                  }}
-                />
-                <span className="text-[11px] text-[#A1A1AA]">
-                  Predicted Expansion (2030)
-                </span>
-              </div>
-            </>
-          )}
-
-          {activeWorkflow === WORKFLOWS.SIMULATE && simulateBaseline?.image_url && (
-            <div className="flex items-center gap-2">
-              <span
-                className="w-3 h-3 shrink-0 rounded-[2px]"
-                style={{
-                  background: "#9A5B13",
-                  border: "1px solid #9A5B13",
-                  opacity: 1,
-                }}
-              />
-              <span className="text-[11px] text-[#A1A1AA]">
-                Existing Urban Baseline (2025)
-              </span>
-            </div>
-          )}
-          {activeWorkflow === WORKFLOWS.SIMULATE && simulationData?.image_url && (
-            <>
-              <div className="flex items-center gap-2">
-                <span
-                  className="w-3 h-3 shrink-0 rounded-[2px]"
-                  style={{
-                    background: "#38B2AC",
-                    border: "1px solid #38B2AC",
-                    opacity: 0.85,
-                  }}
-                />
-                <span className="text-[11px] text-[#A1A1AA]">
-                  Probability Uplift Corridor
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span
-                  className="w-3 h-3 shrink-0 rounded-[2px]"
-                  style={{
-                    background: "#5EEAD4",
-                    border: "1px solid #5EEAD4",
-                    opacity: 0.85,
-                  }}
-                />
-                <span className="text-[11px] text-[#A1A1AA]">
-                  High Uplift / Induced Growth
-                </span>
-              </div>
-            </>
-          )}
-
-          {!showHistoryLegend &&
-            !showForecastLegend &&
-            !(activeWorkflow === WORKFLOWS.SIMULATE && (simulateBaseline?.image_url || simulationData?.image_url)) && (
-              <span className="text-[11px] text-[#71717A]">
-                No layers visible
-              </span>
-            )}
-        </div>
-      </div>
-
-      {/* History playback stays off the Forecast tab so it cannot bring the history mask back. */}
-      {activeWorkflow === WORKFLOWS.HISTORY && (
-      <div
-        className="absolute z-40 flex justify-center pointer-events-none"
-        style={{
-          bottom: "24px",
-          left: panelOpen ? "280px" : "0",
-          right: "0",
-          transition: "left 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
-        }}
-      >
-        <div
-          className="pointer-events-auto flex items-center gap-3 w-full"
-          style={{
-            maxWidth: "680px",
-            margin: "0 24px",
-            background: "rgba(12, 13, 15, 0.90)",
-            backdropFilter: "blur(12px)",
-            borderRadius: "10px",
-            border: "1px solid rgba(255, 255, 255, 0.08)",
-            padding: "8px 14px",
-            boxShadow: "0 6px 24px rgba(0, 0, 0, 0.5)",
-          }}
-        >
-          {/* Play/Pause Button */}
-          <button
-            onClick={() => setIsPlaying(!isPlaying)}
-            className="flex items-center justify-center rounded p-1.5 transition-colors hover:bg-[#1F1F23]"
-            style={{ color: isPlaying ? "#F59E0B" : "#A1A1AA" }}
-            title={isPlaying ? "Pause time-lapse" : "Play 1995–2025 time-lapse"}
-            aria-label={isPlaying ? "Pause time-lapse" : "Play time-lapse"}
-          >
-            {isPlaying ? <Pause size={15} /> : <Play size={15} />}
-          </button>
-
-          {/* Current Year Badge */}
-          <span
-            className="font-mono text-[14px] font-semibold min-w-[44px] text-center"
-            style={{ color: "#F4F4F6" }}
-          >
-            {currentYear}
-          </span>
-
-          {/* Year Range Slider */}
-          <input
-            type="range"
-            min="1995"
-            max="2025"
-            step="5"
-            value={currentYear}
-            onChange={(e) => {
-              setCurrentYear(Number(e.target.value));
-              if (isPlaying) setIsPlaying(false);
-            }}
-            className="flex-1"
-            aria-label="Temporal scrubber"
-          />
-
-          {/* Quick-jump Year Ticks */}
-          <div className="hidden sm:flex items-center gap-1">
-            {TIMELINE_YEARS.map((yr) => {
-              const isSelected = currentYear === yr;
-              return (
-                <button
-                  key={yr}
-                  onClick={() => {
-                    setCurrentYear(yr);
-                    if (isPlaying) setIsPlaying(false);
-                  }}
-                  className="px-1.5 py-0.5 rounded text-[11px] font-mono transition-colors"
-                  style={{
-                    color: isSelected ? "#F59E0B" : "#71717A",
-                    fontWeight: isSelected ? 600 : 400,
-                    background: isSelected ? "rgba(217, 119, 6, 0.15)" : "transparent",
-                  }}
-                >
-                  {yr}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-      )}
     </div>
   );
 }

@@ -84,20 +84,20 @@ const LayerSidebar = ({
         </button>
       )}
     <aside
-      className={`relative z-20 flex h-full shrink-0 flex-col overflow-hidden border-r border-white/[0.08] bg-[#0C0D0F] transition-[width] duration-200 ${collapsed ? 'w-0 border-r-0 opacity-0' : 'w-[280px] opacity-100'}`}
+      className={`relative z-20 flex h-full shrink-0 flex-col overflow-hidden bg-[#0C0D0F] ${collapsed ? 'w-0 min-w-0 max-w-0 border-r-0' : 'w-[320px] min-w-[320px] max-w-[320px] border-r border-white/[0.08]'}`}
     >
       {!collapsed && (
         <>
-          <header className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
+          <header className="flex h-[60px] shrink-0 items-center justify-between border-b border-white/[0.08] px-3.5">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="text-[15px] font-semibold tracking-tight text-[#F3F4F6]">Aks-e-Shajr</h1>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-[#141518] px-2 py-0.5 font-mono text-[10px] text-[#A1A1AA]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#2E9E6B]" />
+                <h1 className="text-[15px] font-semibold tracking-tight whitespace-nowrap text-[#F3F4F6]">Aks-e-Shajr</h1>
+                <span className="inline-flex h-[18px] w-[78px] shrink-0 items-center justify-center gap-1 rounded-full border border-white/[0.12] bg-[#141518] font-mono text-[10px] leading-none text-[#A1A1AA]">
+                  <span className="text-[#2E9E6B]">•</span>
                   Online
                 </span>
               </div>
-              <p className="mt-0.5 text-[11px] text-[#717680]">Urban Green Cover · Karachi</p>
+              <p className="mt-0.5 truncate text-[11px] leading-none whitespace-nowrap text-[#717680]">Urban Green Cover · Karachi</p>
             </div>
             <button
               type="button"
@@ -109,7 +109,7 @@ const LayerSidebar = ({
             </button>
           </header>
 
-          <div className="grid grid-cols-3 border-b border-white/[0.08]">
+          <div className="flex h-[40px] shrink-0 items-center justify-between border-b border-white/[0.08] px-3.5">
             {[
               { id: 'green_cover', label: 'Green Cover', icon: Leaf },
               { id: 'ndvi', label: 'NDVI', icon: Activity },
@@ -122,21 +122,21 @@ const LayerSidebar = ({
                   key={layer.id}
                   type="button"
                   onClick={() => setActiveLayer(layer.id)}
-                  className={`relative flex items-center justify-center gap-1.5 py-2.5 text-[12px] ${active ? 'text-[#F3F4F6]' : 'text-[#717680] hover:text-[#D1D5DB]'}`}
+                  className={`relative inline-flex h-full shrink-0 items-center gap-1.5 text-[12px] whitespace-nowrap ${active ? 'text-[#F3F4F6]' : 'text-[#717680] hover:text-[#D1D5DB]'}`}
                 >
-                  <Icon size={14} />
+                  <Icon size={13} className="shrink-0" />
                   {layer.label}
-                  {active && <span className="absolute right-2 bottom-0 left-2 h-[2px] rounded-full bg-[#2E9E6B]" />}
+                  {active && <span className="absolute right-0 bottom-0 left-0 h-[2px] rounded-full bg-[#2E9E6B]" />}
                 </button>
               );
             })}
           </div>
 
-          <div className="aks-scroll flex-1 overflow-y-auto px-4 py-4">
+          <div className="gis-scroll flex-1 space-y-3 overflow-y-auto px-3.5 py-3">
             <p className="text-[11px] leading-relaxed text-[#717680]">{LAYER_COPY[activeLayer]}</p>
 
             {activeLayer !== 'change' ? (
-              <section className="mt-4 rounded-md border border-white/[0.08] bg-[#141518] p-3">
+              <section className="rounded-md border border-white/[0.08] bg-[#141518] p-3">
                 <div className="flex items-center justify-between">
                   <p className="text-[10px] uppercase tracking-[0.08em] text-[#6B7280]">Observed canopy</p>
                   <span
@@ -182,7 +182,7 @@ const LayerSidebar = ({
                 </div>
               </section>
             ) : (
-              <section className="mt-4 rounded-md border border-white/[0.08] bg-[#141518] p-3">
+              <section className="rounded-md border border-white/[0.08] bg-[#141518] p-3">
                 <p className="text-[10px] uppercase tracking-[0.08em] text-[#6B7280]">Transition analysis</p>
                 <p className="mt-2 text-[13px] font-medium text-[#F3F4F6]">{transition?.title}</p>
                 <div className="mt-2 flex items-center gap-2">
@@ -193,7 +193,7 @@ const LayerSidebar = ({
               </section>
             )}
 
-            <section className="mt-3 rounded-md border border-white/[0.08] bg-[#141518] p-3">
+            <section className="rounded-md border border-white/[0.08] bg-[#141518] p-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
                   <SlidersHorizontal size={12} className="text-[#A1A1AA]" />
@@ -223,7 +223,7 @@ const LayerSidebar = ({
               />
             </section>
 
-            <section className="mt-3 rounded-md border border-white/[0.08] bg-[#141518] p-3">
+            <section className="rounded-md border border-white/[0.08] bg-[#141518] p-3">
               <p className="text-[10px] uppercase tracking-[0.08em] text-[#6B7280]">District focus</p>
               <div className="relative mt-2" ref={districtRef}>
                 <button
@@ -260,7 +260,7 @@ const LayerSidebar = ({
             </section>
 
             {(activeLayer === 'green_cover' || activeLayer === 'ndvi') && (
-              <section className="mt-3 rounded-md border border-white/[0.08] bg-[#141518] p-3">
+              <section className="rounded-md border border-white/[0.08] bg-[#141518] p-3">
                 <p className="text-[10px] uppercase tracking-[0.08em] text-[#6B7280]">District breakdown</p>
                 <div className="mt-2 flex flex-col">
                   {(DISTRICT_STATS[selectedYear] || []).map((row) => {
@@ -294,7 +294,7 @@ const LayerSidebar = ({
             )}
           </div>
 
-          <footer className="flex h-9 items-center justify-between border-t border-white/[0.08] bg-[#0C0D0F] px-4 font-mono text-[11px] text-[#9CA3AF] tabular-nums">
+          <footer className="flex h-[36px] shrink-0 items-center justify-between border-t border-white/[0.08] bg-[#0C0D0F] px-3.5 font-mono text-[10.5px] leading-none text-[#9CA3AF] tabular-nums">
             <span>{formatCoord(view?.lat, view?.lng)}</span>
             <span>ZOOM {view?.zoom != null ? view.zoom.toFixed(1) : '—'}</span>
           </footer>

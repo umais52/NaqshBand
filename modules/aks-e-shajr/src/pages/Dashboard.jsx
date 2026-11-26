@@ -4,6 +4,7 @@ import { BookOpen, Layers, Pause, Play } from 'lucide-react';
 import MapViewer from '../components/map/MapViewer';
 import LayerSidebar from '../components/sidebar/LayerSidebar';
 import { CITY_TOTALS, DISTRICTS, TRANSITIONS, YEARS } from '../data/mockData';
+import { GIS_VIEWPORT, readGisCamera } from '../lib/gisCamera';
 
 const CONFIGURED_TILE_BASE = import.meta.env.VITE_TILE_BASE_URL || 'https://storage.googleapis.com/aks-e-shajr';
 // Dev requests go through the Vite /tiles proxy so Mapbox can read the bucket.
@@ -39,14 +40,14 @@ function Legend({ activeLayer, selectedYear, visible, opacity }) {
   const year = selectedYear === 'Future' ? '2027 Pred.' : selectedYear;
   const hidden = !visible || opacity <= 0;
   return (
-    <div className="pointer-events-none absolute bottom-4 left-4 z-20 min-w-[180px] max-w-[210px] rounded-lg border border-white/[0.08] bg-[rgba(12,13,15,0.88)] px-3 py-2.5 backdrop-blur-[12px]">
+    <div className="pointer-events-none absolute bottom-4 left-4 z-20 min-w-[200px] max-w-[240px] rounded-lg border border-white/[0.08] bg-[#0C0D0F]/90 px-3 py-2.5 backdrop-blur-md">
       <p className="mb-2 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.08em] text-[#6B7280]">
         <Layers size={12} />
         Active Layers
       </p>
       {hidden && <p className="text-[11px] text-[#717680]">No layers visible</p>}
       {!hidden && activeLayer === 'green_cover' && (
-        <div className="flex items-center gap-2 text-[11px] text-[#A1A1AA]">
+        <div className="flex items-center gap-2 text-[11px] whitespace-nowrap text-[#A1A1AA]">
           <span className="h-3 w-3 shrink-0 rounded-[2px] bg-[#2D8A5E]" />
           Vegetation / Green Cover ({year})
         </div>
@@ -97,7 +98,7 @@ function TemporalDock({
       : selectedYear;
 
   return (
-    <div className="absolute bottom-6 left-1/2 z-20 flex w-[min(680px,calc(100%-3rem))] -translate-x-1/2 items-center gap-3 rounded-[10px] border border-white/[0.08] bg-[rgba(12,13,15,0.90)] px-3.5 py-2 backdrop-blur-[12px]">
+    <div className="absolute bottom-4 left-1/2 z-20 flex h-[44px] w-[min(680px,calc(100%-32px))] -translate-x-1/2 items-center gap-3 overflow-hidden rounded-xl border border-white/[0.08] bg-[#0C0D0F]/90 px-4 backdrop-blur-md">
       <button
         type="button"
         onClick={onTogglePlay}
@@ -181,7 +182,12 @@ const Dashboard = () => {
   const [opacity, setOpacity] = useState(0.7);
   const [layerVisible, setLayerVisible] = useState(true);
   const [playing, setPlaying] = useState(false);
-  const [view, setView] = useState({ lat: 24.91, lng: 67.03, zoom: 10.5 });
+  const bootCamera = readGisCamera() || GIS_VIEWPORT;
+  const [view, setView] = useState({
+    lat: bootCamera.center[1],
+    lng: bootCamera.center[0],
+    zoom: bootCamera.zoom,
+  });
 
   const tileUrl = useMemo(
     () => resolveUrl(activeLayer, selectedYear, selectedTransition),
@@ -211,7 +217,12 @@ const Dashboard = () => {
     return () => window.clearInterval(timer);
   }, [playing, activeLayer]);
 
+  const skipMountResize = useRef(true);
   useEffect(() => {
+    if (skipMountResize.current) {
+      skipMountResize.current = false;
+      return undefined;
+    }
     const frame = window.requestAnimationFrame(() => mapRef.current?.resize());
     return () => window.cancelAnimationFrame(frame);
   }, [collapsed]);

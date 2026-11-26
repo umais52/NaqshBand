@@ -1,11 +1,15 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
+import { GIS_VIEWPORT, readGisCamera, writeGisCamera } from '../../lib/gisCamera';
 
 const TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 const TOKEN_MISSING = !TOKEN || String(TOKEN).includes('YOUR_MAPBOX');
 
-export const CITY_VIEW = { center: [67.03, 24.91], zoom: 10.5 };
+export const CITY_VIEW = {
+  center: GIS_VIEWPORT.center,
+  zoom: GIS_VIEWPORT.zoom,
+};
 
 const SOURCE_ID = 'aks-raster';
 const LAYER_ID = 'aks-raster';
@@ -120,11 +124,14 @@ const MapViewer = forwardRef(function MapViewer(
     if (TOKEN_MISSING || !containerRef.current) return undefined;
 
     mapboxgl.accessToken = TOKEN;
+    const camera = readGisCamera() || GIS_VIEWPORT;
     const map = new mapboxgl.Map({
       container: containerRef.current,
       style: 'mapbox://styles/mapbox/dark-v11',
-      center: CITY_VIEW.center,
-      zoom: CITY_VIEW.zoom,
+      center: camera.center,
+      zoom: camera.zoom,
+      pitch: camera.pitch,
+      bearing: camera.bearing,
       minZoom: 9,
       maxZoom: 17,
       attributionControl: false,
@@ -151,6 +158,15 @@ const MapViewer = forwardRef(function MapViewer(
       emitCenter();
     });
     map.on('move', emitCenter);
+    map.on('moveend', () => {
+      const center = map.getCenter();
+      writeGisCamera({
+        center: [center.lng, center.lat],
+        zoom: map.getZoom(),
+        pitch: map.getPitch(),
+        bearing: map.getBearing(),
+      });
+    });
     map.on('mousemove', (event) => {
       onViewChangeRef.current?.({
         lat: event.lngLat.lat,
@@ -186,8 +202,10 @@ const MapViewer = forwardRef(function MapViewer(
         return;
       }
       map.flyTo({
-        center: CITY_VIEW.center,
-        zoom: CITY_VIEW.zoom,
+        center: GIS_VIEWPORT.center,
+        zoom: GIS_VIEWPORT.zoom,
+        pitch: GIS_VIEWPORT.pitch,
+        bearing: GIS_VIEWPORT.bearing,
         duration: 900,
         essential: true,
       });
